@@ -1,0 +1,360 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Matrix Multiplication";
+}
+
+<div class="hero-section">
+    <div class="hero-content">
+        <h1 class="hero-title">
+            <span class="gradient-text">Parallel</span> Matrix Multiplication
+        </h1>
+        <p class="hero-subtitle">PDC Project - PCAM Methodology Implementation</p>
+        
+        <div class="server-status @(Model.ServerOnline ? "online" : "offline")">
+            <span class="status-dot"></span>
+            <span>Server: @(Model.ServerOnline ? "Online" : "Offline")</span>
+        </div>
+    </div>
+</div>
+
+<div class="main-container">
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="error-banner">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <span>@Model.ErrorMessage</span>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(Model.SuccessMessage))
+    {
+        <div class="success-banner">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+            <span>@Model.SuccessMessage</span>
+        </div>
+    }
+
+    <form method="post" id="matrixForm">
+        <!-- Input Parameters Panel -->
+        <div class="config-panel">
+            <h2 class="section-title">
+                <span class="icon">⚙</span> Input Parameters
+            </h2>
+            
+            <div class="params-grid">
+                <div class="param-card">
+                    <label>Matrix Size (N × N)</label>
+                    <input type="number" asp-for="MatrixSize" min="2" max="1000" class="param-input" />
+                </div>
+                <div class="param-card">
+                    <label>Block Size</label>
+                    <input type="number" asp-for="BlockSize" min="4" max="256" class="param-input" />
+                </div>
+                <div class="param-card">
+                    <label>Number of Threads</label>
+                    <input type="number" asp-for="NumThreads" min="1" max="64" class="param-input" />
+                </div>
+                <div class="param-card">
+                    <label>Algorithm</label>
+                    <select asp-for="Algorithm" class="param-select">
+                        <option value="Sequential">Sequential</option>
+                        <option value="ParallelRow">Parallel (Row)</option>
+                        <option value="ParallelBlock">Parallel (Block)</option>
+                        <option value="ParallelTiled">Parallel (Tiled)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="custom-matrix-toggle">
+                <button type="button" class="btn-custom-matrix" onclick="toggleCustomMatrix()">
+                    <span class="btn-icon">📝</span> Custom Matrix
+                </button>
+            </div>
+
+            <div id="customMatrixPanel" style="display: none;" class="custom-matrix-panel">
+                <input type="hidden" asp-for="UseCustomMatrix" id="useCustomMatrix" />
+                <div class="matrices-input-grid">
+                    <div class="matrix-input-card">
+                        <h4>Matrix A</h4>
+                        <textarea asp-for="MatrixAInput" class="matrix-textarea" placeholder="1 2 3&#10;4 5 6&#10;7 8 9"></textarea>
+                    </div>
+                    <div class="matrix-input-card">
+                        <h4>Matrix B</h4>
+                        <textarea asp-for="MatrixBInput" class="matrix-textarea" placeholder="9 8 7&#10;6 5 4&#10;3 2 1"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Execution Controls Panel -->
+        <div class="controls-panel">
+            <h2 class="section-title">
+                <span class="icon">▶</span> Execution Controls
+            </h2>
+            
+            <div class="controls-grid">
+                <button type="submit" asp-page-handler="RunSelected" class="btn-control btn-primary">
+                    <span class="btn-icon">▶</span>
+                    Run Selected Algorithm
+                </button>
+                <button type="submit" asp-page-handler="CompareAll" class="btn-control btn-secondary">
+                    <span class="btn-icon">📊</span>
+                    Compare All
+                </button>
+                <button type="submit" asp-page-handler="Validate" class="btn-control btn-secondary">
+                    <span class="btn-icon">✓</span>
+                    Validate
+                </button>
+                <button type="submit" asp-page-handler="Auto" class="btn-control btn-secondary">
+                    <span class="btn-icon">⚡</span>
+                    Auto
+                </button>
+                <button type="submit" asp-page-handler="Export" class="btn-control btn-secondary">
+                    <span class="btn-icon">📄</span>
+                    Export JSON
+                </button>
+                <button type="submit" asp-page-handler="ExportCsv" class="btn-control btn-secondary">
+                    <span class="btn-icon">📈</span>
+                    Export CSV
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Execution Results Panel -->
+    @if (Model.ShowResult && Model.Result != null)
+    {
+        <div class="results-panel">
+            <h2 class="section-title">
+                <span class="icon">📈</span> Execution Results
+            </h2>
+
+            <div class="results-metrics">
+                <div class="metric-box time-box">
+                    <span class="metric-label">Execution Time (ms)</span>
+                    <span class="metric-value">@Model.Result.ExecutionTimeMs.ToString("F2")</span>
+                </div>
+                <div class="metric-box speedup-box">
+                    <span class="metric-label">Speedup</span>
+                    <span class="metric-value">@Model.Result.SpeedupFactor.ToString("F2")</span>
+                </div>
+                <div class="metric-box efficiency-box">
+                    <span class="metric-label">Efficiency</span>
+                    <span class="metric-value">@Model.Result.Efficiency.ToString("F4")</span>
+                </div>
+            </div>
+
+            <div class="results-details">
+                <div class="detail-item">
+                    <span class="detail-label">Algorithm:</span>
+                    <span class="detail-value">@Model.Result.Algorithm</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Threads Used:</span>
+                    <span class="detail-value">@Model.Result.ProcessorsUsed</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Sequential Time:</span>
+                    <span class="detail-value">@Model.Result.SequentialTimeMs.ToString("F4") ms</span>
+                </div>
+            </div>
+
+            @if (Model.Result.Result != null && Model.Result.Result.Length <= 10)
+            {
+                <div class="result-matrix-display">
+                    <h4>Result Matrix (@Model.Result.Result.Length × @Model.Result.Result[0].Length)</h4>
+                    <div class="matrix-table-container">
+                        <table class="matrix-table">
+                            @foreach (var row in Model.Result.Result)
+                            {
+                                <tr>
+                                    @foreach (var val in row)
+                                    {
+                                        <td>@val</td>
+                                    }
+                                </tr>
+                            }
+                        </table>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- Compare All Results -->
+    @if (Model.ShowCompareResult && Model.CompareResult != null)
+    {
+        <div class="results-panel compare-panel">
+            <h2 class="section-title">
+                <span class="icon">📊</span> Algorithm Comparison
+            </h2>
+
+            <div class="compare-table-container">
+                <table class="compare-table">
+                    <thead>
+                        <tr>
+                            <th>Algorithm</th>
+                            <th>Time (ms)</th>
+                            <th>Speedup</th>
+                            <th>Efficiency</th>
+                            <th>Threads</th>
+                            <th>Valid</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var result in Model.CompareResult.Results)
+                        {
+                            <tr class="@(result.Algorithm == Model.CompareResult.BestAlgorithm ? "best-row" : "")">
+                                <td>
+                                    @if (result.Algorithm == Model.CompareResult.BestAlgorithm)
+                                    {
+                                        <span class="best-badge">⭐</span>
+                                    }
+                                    @result.Algorithm
+                                </td>
+                                <td>@result.TimeMs.ToString("F4")</td>
+                                <td class="speedup-cell">@result.Speedup.ToString("F2")x</td>
+                                <td>@result.Efficiency.ToString("F4")</td>
+                                <td>@result.ThreadsUsed</td>
+                                <td class="@(result.IsValid ? "valid" : "invalid")">
+                                    @(result.IsValid ? "✓" : "✗")
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="compare-chart">
+                <h4>Speedup Comparison</h4>
+                <div class="chart-bars">
+                    @foreach (var result in Model.CompareResult.Results)
+                    {
+                        <div class="chart-bar-item">
+                            <div class="chart-bar-label">@result.Algorithm.Replace("Parallel ", "P-")</div>
+                            <div class="chart-bar-container">
+                                <div class="chart-bar" style="width: @(Math.Min(result.Speedup / Model.CompareResult.BestSpeedup * 100, 100))%">
+                                    <span class="chart-bar-value">@result.Speedup.ToString("F2")x</span>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Validation Results -->
+    @if (Model.ShowValidationResult && Model.ValidationResult != null)
+    {
+        <div class="results-panel validation-panel @(Model.ValidationResult.IsValid ? "valid-panel" : "invalid-panel")">
+            <h2 class="section-title">
+                <span class="icon">@(Model.ValidationResult.IsValid ? "✓" : "✗")</span> Validation Result
+            </h2>
+            
+            <div class="validation-status">
+                <span class="validation-icon">@(Model.ValidationResult.IsValid ? "✓" : "✗")</span>
+                <span class="validation-text">@Model.ValidationResult.Message</span>
+            </div>
+
+            <div class="validation-times">
+                <div class="time-item">
+                    <span>Sequential Time:</span>
+                    <span>@Model.ValidationResult.SequentialTimeMs.ToString("F4") ms</span>
+                </div>
+                <div class="time-item">
+                    <span>Tested Algorithm Time:</span>
+                    <span>@Model.ValidationResult.TestedTimeMs.ToString("F4") ms</span>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Auto Benchmark Results -->
+    @if (Model.ShowAutoResult && Model.AutoResult != null)
+    {
+        <div class="results-panel auto-panel">
+            <h2 class="section-title">
+                <span class="icon">⚡</span> Auto Benchmark Results
+            </h2>
+
+            <p class="auto-info">Tested with @Model.AutoResult.Threads threads, block size @Model.AutoResult.BlockSize</p>
+
+            @foreach (var benchmark in Model.AutoResult.Benchmarks)
+            {
+                <div class="benchmark-section">
+                    <h4>Matrix Size: @benchmark.Size × @benchmark.Size</h4>
+                    <div class="benchmark-bars">
+                        @{ var maxTime = benchmark.Results.Max(r => r.TimeMs); }
+                        @foreach (var result in benchmark.Results)
+                        {
+                            <div class="benchmark-bar-item">
+                                <span class="bar-algo">@result.Algorithm.Replace("Parallel ", "P-")</span>
+                                <div class="bar-wrapper">
+                                    <div class="bar-fill @(result.Algorithm == "Sequential" ? "seq" : "par")" 
+                                         style="width: @(result.TimeMs / maxTime * 100)%">
+                                    </div>
+                                    <span class="bar-time">@result.TimeMs.ToString("F2") ms</span>
+                                </div>
+                                <span class="bar-speedup">@result.Speedup.ToString("F2")x</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- PCAM Section -->
+    <div class="pcam-section">
+        <h2 class="section-title">
+            <span class="icon">🔬</span> PCAM Methodology
+        </h2>
+        <div class="pcam-grid">
+            <div class="pcam-card p-card">
+                <div class="pcam-letter">P</div>
+                <h4>Partitioning</h4>
+                <p>Matrix rows divided among workers for independent computation.</p>
+            </div>
+            <div class="pcam-card c-card">
+                <div class="pcam-letter">C</div>
+                <h4>Communication</h4>
+                <p>HTTP/JSON between client-server, shared read-only access to Matrix B.</p>
+            </div>
+            <div class="pcam-card a-card">
+                <div class="pcam-letter">A</div>
+                <h4>Agglomeration</h4>
+                <p>Block-based grouping reduces overhead, improves cache locality.</p>
+            </div>
+            <div class="pcam-card m-card">
+                <div class="pcam-letter">M</div>
+                <h4>Mapping</h4>
+                <p>Parallel.For maps tasks to CPU cores via ThreadPool.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function toggleCustomMatrix() {
+            const panel = document.getElementById('customMatrixPanel');
+            const checkbox = document.getElementById('useCustomMatrix');
+            if (panel.style.display === 'none') {
+                panel.style.display = 'block';
+                checkbox.value = 'true';
+            } else {
+                panel.style.display = 'none';
+                checkbox.value = 'false';
+            }
+        }
+    </script>
+}

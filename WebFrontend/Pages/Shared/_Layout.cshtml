@@ -1,0 +1,46 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Matrix Distributed System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app-container">
+        <nav class="top-nav">
+            <div class="nav-brand">
+                <span class="brand-icon">⬡</span>
+                <span class="brand-text">MatrixPDC</span>
+            </div>
+            <div class="nav-links">
+                <a href="/" class="nav-link active">Calculator</a>
+                <a href="/Privacy" class="nav-link">About PCAM</a>
+            </div>
+            <div class="nav-badge">
+                <span>PDC Project</span>
+            </div>
+        </nav>
+
+        <main class="main-content">
+            @RenderBody()
+        </main>
+
+        <footer class="app-footer">
+            <div class="footer-content">
+                <span>Matrix Distributed System</span>
+                <span class="separator">•</span>
+                <span>Parallel & Distributed Computing</span>
+                <span class="separator">•</span>
+                <span>PCAM Methodology</span>
+            </div>
+        </footer>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
